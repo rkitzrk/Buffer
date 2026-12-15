@@ -3481,3 +3481,85 @@ int main() {
 
 
 * **Space/Memory Complexity:** $\mathcal{O}(N)$ for auxiliary array `rems` to store the modulo remainders. This operates well within standard memory limits.
+
+Question 38: Guard and Bike Allotment (Sorting / Combinatorics)
+
+Observations:
+
+* You are given a thief's power level $T = TP \times TS$, $N$ guards with skills $GS$, and $N$ bikes with powers $BP$. You need to count the total number of 1-to-1 assignments such that for every guard $i$ assigned bike $j$, $BP[j] \times GS[i] \ge T$, modulo $10^9 + 7$.
+* Checking all $N!$ permutations directly will cause a Time Limit Exceeded (TLE) error for large constraints (e.g., $N \le 10^5$).
+* If we sort guards from weakest to strongest ($GS[0] \le GS[1] \le \dots \le GS[N-1]$), the weakest guard has the strictest requirement. Any bike strong enough for guard $i$ is also guaranteed to be strong enough for every stronger guard after $i$.
+* This creates a **nested valid set** property: if guard $i$ has $j$ valid bikes in total, and previous weaker guards $0 \dots i-1$ have already claimed $i$ bikes (all of which belong to guard $i$'s valid pool), guard $i$ will always have exactly $(j - i)$ valid choices remaining.
+
+Approach:
+
+1. Compute the thief's target level `target = TP * TS` using 64-bit integers (`long long`) to prevent integer overflow.
+2. Sort the guard skills array `GS` in **ascending** order (strictest requirement first).
+3. Sort the bike powers array `BP` in **descending** order (strongest bikes first).
+4. Initialize `ans = 1` and a pointer `j = 0` to count how many bikes satisfy the threshold for the current guard.
+5. Loop through each guard `i` from `0` to `N - 1`:
+* Advance pointer `j` while `j < N` and `GS[i] * BP[j] >= target`.
+* Calculate remaining choices: `availableChoices = j - i` (total valid bikes for guard `i` minus the `i` bikes already assigned to earlier guards).
+* If `availableChoices <= 0`, no valid allotment exists, so immediately return `0`.
+* Update `ans = (ans * availableChoices) % 1000000007`.
+
+
+6. Return `ans` once all guards are processed.
+
+Code(in simple C++):
+
+```cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+
+using namespace std;
+
+long long countValidAllotments(long long TP, long long TS, 
+                               vector<long long>& BP, vector<long long>& GS) {
+    const long long MOD = 1e9 + 7;
+    int n = GS.size();
+    long long target = TP * TS;
+
+    // Sort guards ascending (weakest first) and bikes descending (strongest first)
+    sort(GS.begin(), GS.end());
+    sort(BP.begin(), BP.end(), greater<long long>());
+
+    long long ans = 1;
+    int j = 0; // Tracks total bikes valid for the current guard
+
+    for (int i = 0; i < n; i++) {
+        // Include all bikes that satisfy BP[j] * GS[i] >= target
+        while (j < n && GS[i] * BP[j] >= target) {
+            j++;
+        }
+
+        // 'i' valid bikes have already been taken by weaker guards
+        long long availableChoices = j - i;
+        if (availableChoices <= 0) {
+            return 0; // Impossible to assign a valid bike to guard i
+        }
+
+        ans = (ans * availableChoices) % MOD;
+    }
+
+    return ans;
+}
+
+int main() {
+    long long TP = 2, TS = 4;
+    vector<long long> BP = {3, 2, 5};
+    vector<long long> GS = {3, 7, 6};
+
+    cout << "Total valid ways: " << countValidAllotments(TP, TS, BP, GS) << endl;
+
+    return 0;
+}
+
+```
+
+Things to remember for solving same kind of problems(in short):
+
+* **Nested Subset Counting Trick:** Whenever you need to count valid 1-to-1 matchings where elements can be ordered from "most restricted" to "least restricted" ($S_0 \subseteq S_1 \subseteq \dots \subseteq S_{N-1}$), you don't need DP or backtracking—just sort from strictest to loosest and multiply `(valid_count[i] - i)`. (Classic equivalent: Codeforces 1827A - Counting Orders).
+* **Avoid Division & Overflow:** Instead of computing `BP[j] >= ceil(target / GS[i])`—which risks division-by-zero if `GS[i] == 0` as well as integer rounding bugs—always cross-multiply using `long long`: `GS[i] * BP[j] >= target`.
+* **Log-Linear Time Complexity:** Sorting both arrays takes $O(N \log N)$ time and the two-pointer scan takes $O(N)$ time (since `j` only moves forward), giving an optimal $O(N \log N)$ runtime and $O(1)$ auxiliary space.
